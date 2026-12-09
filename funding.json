@@ -1,0 +1,58 @@
+{
+  "version": "v1.1.0",
+  "entity": {
+    "type": "individual",
+    "role": "maintainer",
+    "name": "Swyam Sharma",
+    "email": "swyam7@gmail.com",
+    "description": "Final-year computer science student and maintainer of Substrate Friction, an open-source benchmark for test selection.",
+    "webpageUrl": {
+      "url": "https://github.com/areycruzer"
+    }
+  },
+  "projects": [
+    {
+      "guid": "substrate-friction",
+      "name": "Substrate Friction",
+      "description": "An MIT-licensed Python benchmark and tool for evaluating test selection. In the initial benchmark across seven repositories, call-graph selection found a bug-catching test for 72 of 172 fixes. The tool runs the full suite when the graph gives inadequate evidence.",
+      "webpageUrl": {
+        "url": "https://github.com/areycruzer/substrate-friction"
+      },
+      "repositoryUrl": {
+        "url": "https://github.com/areycruzer/substrate-friction"
+      },
+      "licenses": [
+        "spdx:MIT"
+      ],
+      "tags": [
+        "python",
+        "testing",
+        "ci",
+        "developer-tools"
+      ]
+    }
+  ],
+  "funding": {
+    "channels": [
+      {
+        "guid": "direct-grant",
+        "type": "other",
+        "description": "Grant payment method to be arranged privately with the funder."
+      }
+    ],
+    "plans": [
+      {
+        "guid": "safe-python-ci",
+        "status": "active",
+        "name": "Conservative test selection for Python CI",
+        "description": "Twelve weeks. Weeks 1–4: ship a reproducible GitHub Actions example, document when the full suite runs, and publish a baseline run. Weeks 5–8: add a machine-readable selection report and compare test selection and full-suite runs on held-out Python repositories, measuring runtime and missed bug-catching tests. Weeks 9–12: release the workflow, instructions and reproducible results under MIT, and publish a public project update. Request: INR 90,000 for 100 hours of development, benchmarking and documentation at INR 900 per hour.",
+        "amount": 90000,
+        "currency": "INR",
+        "frequency": "one-time",
+        "channels": [
+          "direct-grant"
+        ]
+      }
+    ]
+  }
+}

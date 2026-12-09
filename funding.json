@@ -45,7 +45,7 @@
         "guid": "safe-python-ci",
         "status": "active",
         "name": "Conservative test selection for Python CI",
-        "description": "Twelve weeks. Weeks 1–4: ship a reproducible GitHub Actions example, document when the full suite runs, and publish a baseline run. Weeks 5–8: add a machine-readable selection report and compare test selection and full-suite runs on held-out Python repositories, measuring runtime and missed bug-catching tests. Weeks 9–12: release the workflow, instructions and reproducible results under MIT, and publish a public project update. Request: INR 90,000 for 100 hours of development, benchmarking and documentation at INR 900 per hour.",
+        "description": "Weeks 1–4: ship a reproducible GitHub Actions example, document full-suite fallback, and publish a baseline. Weeks 5–8: add a machine-readable selection report and compare runtime and missed bug-catching tests against full-suite runs on held-out repos. Weeks 9–12: release the workflow, docs, and reproducible results under MIT and post a public update. Budget: INR 90,000 for 100 hours of development, benchmarking, and documentation at INR 900/hour.",
         "amount": 90000,
         "currency": "INR",
         "frequency": "one-time",

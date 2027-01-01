@@ -14,6 +14,7 @@ from friction.gate import (
     build_selection_cypher,
     compare_arms,
     gate,
+    live_selection,
     select_tests,
     split_of,
 )
@@ -349,6 +350,93 @@ def test_audit_can_be_restricted_to_one_half(tmp_path):
 
 
 # ── live in-engine parity ────────────────────────────────────────────────
+
+
+class _ReplayTransport:
+    def __init__(self, band_offset):
+        self.band_offset = band_offset
+        self.closed = False
+
+    def query(self, cypher, params=None):
+        if cypher.startswith("UNWIND "):
+            return []
+        for source, reached in ((1, []), (3, [1, 2]), (4, [])):
+            expected = (
+                f"MATCH (s {{id: {source + self.band_offset}}})"
+                "-[:CALLED_BY*1..6]->(n) RETURN n.id AS id"
+            )
+            if cypher == expected:
+                return [{"id": node + self.band_offset} for node in reached]
+        raise AssertionError(f"unexpected selection query: {cypher}")
+
+    def close(self):
+        self.closed = True
+
+
+@pytest.mark.parametrize("band_offset", [0, 900_000_000_000])
+@pytest.mark.parametrize(
+    ("changed", "test_ids", "expected"),
+    [
+        ([1], [1], 1),
+        ([1], [1, 4], 1),
+        ([1, 4], [1, 4], 2),
+        ([3], [1, 4], 1),
+        ([1, 3], [1], 1),
+    ],
+)
+def test_live_selection_keeps_changed_tests_and_deduplicates_reached_tests(
+    tmp_path, band_offset, changed, test_ids, expected
+):
+    _write_instance(tmp_path, "django__django-1", _chain().edges)
+    record = {
+        "instance_id": "django__django-1",
+        "arm_b": {"fix_site_ids": changed, "test_target_ids": test_ids},
+    }
+
+    out = live_selection(
+        _ReplayTransport(band_offset), record, tmp_path, "arm_b", 6,
+        band_offset=band_offset,
+    )
+
+    assert out["engine_selected"] == expected
+    assert out["offline_selected"] == expected
+    assert out["dropped_guarding_tests"] == len(test_ids) - expected
+    assert out["parity"] is True
+
+
+@pytest.mark.parametrize("json_mode", [False, True])
+def test_live_replay_cli_keeps_a_changed_guarding_test(
+    tmp_path, monkeypatch, capsys, json_mode
+):
+    from friction import cli
+
+    _write_instance(tmp_path, "django__django-1", _chain().edges)
+    manifest = tmp_path / "manifest.jsonl"
+    _manifest(manifest, [{
+        "instance_id": "django__django-1",
+        "arm_b": {"fix_site_ids": [1], "test_target_ids": [1]},
+    }])
+    transport = _ReplayTransport(900_000_000_000)
+    monkeypatch.setattr(cli, "MANIFEST_PATH", manifest)
+    monkeypatch.setattr("friction.client.connect", lambda *a, **kw: transport)
+    argv = ["gate", "--instance", "django__django-1", "--live"]
+    if json_mode:
+        argv.append("--json")
+
+    code = cli.main(argv)
+
+    assert code == 0
+    output = capsys.readouterr().out
+    if json_mode:
+        payload = json.loads(output)
+        assert payload["engine_selected"] == 1
+        assert payload["dropped_guarding_tests"] == 0
+        assert payload["parity"] is True
+    else:
+        assert "engine selected 1 of 1 guarding tests" in output
+        assert "parity=True" in output
+        assert "DROPPED" not in output
+    assert transport.closed
 
 
 @pytest.mark.engine

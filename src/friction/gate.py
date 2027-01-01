@@ -440,7 +440,8 @@ def live_selection(transport, record: dict, arms_root: Path, arm: str,
                 f"-[:{stmt_rel}]->(b {{id: row.dst}})", {"rows": chunk})
     load_ms = (time.perf_counter() - t0) * 1000
 
-    selected: set[int] = set()
+    # Engine paths start at one hop; changed tests must also count at zero hops.
+    selected: set[int] = set(fix) & tests
     queries = []
     for f in fix:
         cypher = build_selection_cypher(f + off, "CALLED_BY", k)

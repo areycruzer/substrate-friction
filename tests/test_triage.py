@@ -259,6 +259,44 @@ def test_policy_bar_opens_the_gate_and_discloses_itself(tmp_path, monkeypatch):
     assert "policy bar" in md and "0.30" in md and "0.95" in md
 
 
+@pytest.mark.parametrize("changed", [["extra.py"], ["core.py", "extra.py"]])
+def test_policy_cannot_clear_a_file_without_a_test_path(tmp_path, changed):
+    """An unrelated test, even a selected one, cannot cover extra.py."""
+    from friction.live import gate_repo
+
+    repo = _mini_repo(tmp_path)
+    (repo / "extra.py").write_text(
+        "def double(x): return x * 2\n"
+        "def calculate(x): return double(x)\n", encoding="utf-8")
+
+    g = gate_repo(repo, changed, threshold=0.30)
+    assert g.graph_complete and not g.unmatched_changed
+    assert g.total_tests == 1
+    assert bool(g.selected_tests) == ("core.py" in changed)
+    assert g.verdict.decision == "RUN_FULL"
+    assert g.uncovered_changed == ("extra.py",)
+    assert classify(g, changed) == "needs-human"
+    md = render_markdown(_report(gate=g, changed=tuple(changed),
+                                 tier="needs-human", threshold=0.30))
+    assert "**run the full suite:** `python -m pytest`" in md
+    assert "evidence cleared" not in md
+
+
+def test_one_test_can_reach_two_changed_files(tmp_path):
+    """A displayed shortest chain is not the full set of reachable files."""
+    from friction.live import gate_repo
+
+    repo = _mini_repo(tmp_path)
+    (repo / "extra.py").write_text("def double(x): return x * 2\n", encoding="utf-8")
+    (repo / "test_core.py").write_text(
+        "from core import helper\nfrom extra import double\n"
+        "def test_helper(): assert helper(1) == double(1)\n", encoding="utf-8")
+    g = gate_repo(repo, ["core.py", "extra.py"], threshold=0.30)
+    assert len(g.selected_tests) == 1
+    assert g.verdict.decision == "SKIP_SAFE"
+    assert g.uncovered_changed == ()
+
+
 def test_config_only_prs_are_never_cleared(monkeypatch):
     """A workflow-only PR can change WHICH tests run — needs-human, not
     out-of-scope-with-no-objection. Pure docs stay out-of-scope."""

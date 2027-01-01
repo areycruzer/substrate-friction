@@ -43,6 +43,7 @@ class LiveGate:
     prior_n: int
     prior_note: str
     evidence: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    uncovered_changed: tuple[str, ...] = ()
 
 
 def _is_test(node: str) -> bool:
@@ -108,7 +109,7 @@ def gate_repo(repo: Path, changed_files: list[str], arm: str = "arm_a",
     wanted = {c.replace("\\", "/") for c in changed_files}
     prefixes = {w: _module_prefixes(w) for w in wanted}
     changed_ids: set[int] = set()
-    matched: set[str] = set()
+    matched: dict[str, set[int]] = {}
     for name, node_id in index.items():
         for w, prefs in prefixes.items():
             # module-boundary match: "core" must not bleed into "corex"
@@ -116,7 +117,7 @@ def gate_repo(repo: Path, changed_files: list[str], arm: str = "arm_a",
                    or name.startswith(pref + "::")
                    for pref in prefs if pref):
                 changed_ids.add(node_id)
-                matched.add(w)
+                matched.setdefault(w, set()).add(node_id)
 
     test_ids = {node_id for name, node_id in index.items() if _is_test(name)}
     by_id = {v: k_ for k_, v in index.items()}
@@ -175,6 +176,7 @@ def gate_repo(repo: Path, changed_files: list[str], arm: str = "arm_a",
     verdict = gate(audit, threshold if threshold is not None
                    else SAFE_SKIP_RECALL)
     live_note = None
+    uncovered: tuple[str, ...] = ()
     if changed_ids and len(matched) < len(wanted):
         live_note = (f"{len(wanted) - len(matched)} changed file(s) matched no "
                      f"symbol in this graph")
@@ -184,6 +186,17 @@ def gate_repo(repo: Path, changed_files: list[str], arm: str = "arm_a",
         live_note = "no test recognised in this graph"
     elif not result.graph_complete:
         live_note = "the walk was truncated (graph-incomplete)"
+    else:
+        # A complete reverse walk can still miss an entire changed file.
+        # Walk forward once from all selected tests: the one display chain
+        # per test cannot tell us about other files the same test reaches.
+        reached = (nx.multi_source_dijkstra_path_length(g, result.selected, cutoff=k)
+                   if result.selected else {})
+        uncovered = tuple(sorted(path for path, ids in matched.items()
+                                 if ids.isdisjoint(reached)))
+        if uncovered:
+            live_note = (f"no selected test reaches a symbol in {len(uncovered)} "
+                         f"changed file(s) within {k} hops")
     if live_note:
         verdict = GateVerdict(
             "RUN_FULL", verdict.measured_recall, verdict.n, arm, k,
@@ -199,7 +212,8 @@ def gate_repo(repo: Path, changed_files: list[str], arm: str = "arm_a",
         selected_tests=tuple(sorted(by_id[i] for i in result.selected)),
         evidence=evidence,
         graph_complete=result.graph_complete,
-        unmatched_changed=tuple(sorted(wanted - matched)),
+        unmatched_changed=tuple(sorted(wanted - matched.keys())),
+        uncovered_changed=uncovered,
         verdict=verdict,
         prior_n=audit.n,
         prior_note=(

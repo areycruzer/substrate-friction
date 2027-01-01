@@ -54,7 +54,7 @@ TIER_BLURB = {
         "full verification",
     "needs-human":
         "the gate is blind on this change: it could not establish the "
-        "neighbourhood (unmatched files, no recognised tests, or a "
+        "neighbourhood (unmatched files, missing test paths, or a "
         "truncated walk) — a human must verify",
     "out-of-scope":
         "no Python change surface (docs/config/other languages) — "
@@ -249,7 +249,7 @@ def classify(gate: LiveGate, changed: list[str]) -> str:
     if not py:
         return "out-of-scope"
     if gate.changed_symbols == 0 or gate.unmatched_changed or \
-            not gate.graph_complete or gate.total_tests == 0:
+            gate.uncovered_changed or not gate.graph_complete or gate.total_tests == 0:
         return "needs-human"
     return "human-verification"
 
@@ -436,14 +436,15 @@ def render_markdown(r: TriageReport) -> str:
                 f"{v.measured_recall:.2f}, the full suite remains the safety "
                 f"net — start where the graph points, finish everywhere.",
             ]
+    if g.uncovered_changed:
+        lines += ["", "**run the full suite:** `python -m pytest`"]
     if r.threshold is not None and r.threshold != SAFE_SKIP_RECALL:
         lines += [
             "",
             f"⚠️ **policy bar:** this run used an operator-set bar of "
             f"**{r.threshold:.2f}**, not the default safety bar of "
-            f"{SAFE_SKIP_RECALL:.2f}. The evidence cleared the *policy* bar; "
-            f"at the default bar this same evidence would refuse. The bar is "
-            f"policy — the evidence is statistical.",
+            f"{SAFE_SKIP_RECALL:.2f}. The verdict above includes the live "
+            "checks as well as the statistical bar.",
         ]
     lines += [
         "",

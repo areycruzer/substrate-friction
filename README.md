@@ -80,6 +80,8 @@ We measured 172 labelled SWE-bench instances across 7 repositories (study S1 in 
 5. `friction gate` turns recall into an exit code. It returns `SKIP_SAFE` (exit 0) only when the one-sided 95% lower bound of recall clears the bar. Otherwise it returns `RUN_FULL` (exit 1), which means run the full suite. No measured graph class clears the bar today.
 6. `friction verify` re-derives the shipped figures from the committed artifacts. It checks that this README, `docs/gate.md` and the site quote them exactly.
 
+In a live repository, the gate also checks each changed file. If a file matches graph symbols but no selected test reaches any of them within the hop limit, the verdict is `RUN_FULL` even with a lower policy threshold. The JSON output lists these paths in `uncovered_changed`, separately from files with no matching symbol (`unmatched_changed`). A path through the graph is evidence of reachability, not proof of runtime coverage.
+
 The gate is available as a CLI, an HTTP API (`friction serve`), an MCP server (`friction-mcp`), SARIF output for code scanning, and a GitHub Action that labels pull requests. This repo runs the action on its own PRs.
 
 ![Pipeline: sources feed both arms, both arms load one digest-pinned engine, four surfaces come out](docs/plots/architecture.svg)

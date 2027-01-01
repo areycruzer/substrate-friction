@@ -98,6 +98,19 @@ def test_gate_repo_selects_the_calling_test(capsys, mini_repo):
     assert any("test_" in t for t in payload["selected_tests"])
 
 
+def test_gate_repo_reports_uncovered_paths_separately(capsys, mini_repo):
+    (mini_repo / "extra.py").write_text(
+        "def double(x): return x * 2\ndef calculate(x): return double(x)\n",
+        encoding="utf-8")
+    code = main(["gate", "--repo", str(mini_repo),
+                 "--changed", "extra.py", "--json"])
+    payload = json.loads(capsys.readouterr().out)
+    assert code == 1
+    assert payload["unmatched_changed"] == []
+    assert payload["uncovered_changed"] == ["extra.py"]
+    assert payload["decision"] == "RUN_FULL"
+
+
 def test_gate_repo_reports_an_unmatched_changed_path(capsys, mini_repo):
     main(["gate", "--repo", str(mini_repo), "--changed", "does/not/exist.py",
           "--json"])

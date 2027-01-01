@@ -776,6 +776,7 @@ def cmd_triage(args) -> int:
             "selected": len(g.selected_tests),
             "graph_complete": g.graph_complete,
             "unmatched_changed": list(g.unmatched_changed),
+            "uncovered_changed": list(g.uncovered_changed),
             "prior_note": g.prior_note,
         })
     if getattr(args, "json_out", None):
@@ -1344,6 +1345,7 @@ def _gate_live(args) -> int:
             "selected_tests": list(live.selected_tests),
             "graph_complete": live.graph_complete,
             "unmatched_changed": list(live.unmatched_changed),
+            "uncovered_changed": list(live.uncovered_changed),
             "prior_note": live.prior_note,
         }, indent=2))
         return 0 if v.decision == "SKIP_SAFE" else 1
